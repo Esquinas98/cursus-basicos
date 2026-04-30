@@ -1,6 +1,5 @@
 // backend/models/Lesson.js
-const mongoose = require('mongoose');
-
+import mongoose from 'mongoose';
 const lessonSchema = new mongoose.Schema({
   title: {
     type: String,
@@ -36,4 +35,4 @@ const lessonSchema = new mongoose.Schema({
 
 lessonSchema.index({ courseId: 1, order: 1 });
 
-module.exports = mongoose.model('Lesson', lessonSchema);
+export default mongoose.model('Lesson', lessonSchema);

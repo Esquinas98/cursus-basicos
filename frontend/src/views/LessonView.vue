@@ -1,4 +1,3 @@
-<!-- frontend/src/views/LessonView.vue -->
 <template>
   <div class="container">
     <div v-if="isLoading" class="loading">Cargando lección...</div>
@@ -13,17 +12,18 @@
           <span class="order">Lección {{ lesson.order }}</span>
         </div>
       </div>
+
+      <!-- Video (una sola vez) -->
+      <div v-if="lesson.videoUrl" class="video-container">
+        <iframe 
+          :src="lesson.videoUrl" 
+          frameborder="0" 
+          allowfullscreen
+        ></iframe>
+      </div>
       
       <div class="lesson-content">
         <p>{{ lesson.content }}</p>
-        
-        <div v-if="lesson.videoUrl" class="video-container">
-          <iframe 
-            :src="lesson.videoUrl" 
-            frameborder="0" 
-            allowfullscreen
-          ></iframe>
-        </div>
       </div>
       
       <div class="lesson-actions">
@@ -66,7 +66,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import api from '../utils/axios';
@@ -75,8 +75,6 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
-const courseId = route.params.courseId;
-const lessonId = route.params.lessonId;
 const lesson = ref(null);
 const prevLesson = ref(null);
 const nextLesson = ref(null);
@@ -87,29 +85,24 @@ const isCompleting = ref(false);
 const loadLesson = async () => {
   isLoading.value = true;
   try {
-    // Obtener el curso con todas las lecciones
+    const courseId = route.params.courseId;
+    const lessonId = route.params.lessonId;
+
     const response = await api.get(`/courses/${courseId}`);
     const lessons = response.data.lessons;
-    
-    // Encontrar la lección actual
+
     const currentIndex = lessons.findIndex(l => l._id === lessonId);
     if (currentIndex === -1) {
       throw new Error('Lección no encontrada');
     }
-    
+
     lesson.value = lessons[currentIndex];
     isCompleted.value = lesson.value.completed || false;
-    
-    // Lección anterior y siguiente
-    if (currentIndex > 0) {
-      prevLesson.value = lessons[currentIndex - 1];
-    }
-    if (currentIndex < lessons.length - 1) {
-      nextLesson.value = lessons[currentIndex + 1];
-    }
+    prevLesson.value = currentIndex > 0 ? lessons[currentIndex - 1] : null;
+    nextLesson.value = currentIndex < lessons.length - 1 ? lessons[currentIndex + 1] : null;
   } catch (error) {
     console.error('Error:', error);
-    router.push(`/courses/${courseId}`);
+    router.push(`/courses/${route.params.courseId}`);
   } finally {
     isLoading.value = false;
   }
@@ -118,29 +111,27 @@ const loadLesson = async () => {
 const markAsCompleted = async () => {
   isCompleting.value = true;
   try {
+    const courseId = route.params.courseId;
+    const lessonId = route.params.lessonId;
     await api.post(`/courses/${courseId}/lessons/${lessonId}/complete`);
     isCompleted.value = true;
-    // Actualizar el progreso en el curso
-    alert('✅ Lección completada');
   } catch (error) {
     console.error('Error:', error);
-    alert('Error al marcar lección completada');
   } finally {
     isCompleting.value = false;
   }
 };
 
 const goToLesson = (newLessonId) => {
-  router.push(`/courses/${courseId}/lessons/${newLessonId}`);
+  router.push(`/courses/${route.params.courseId}/lessons/${newLessonId}`);
 };
 
 const goBack = () => {
-  router.push(`/courses/${courseId}`);
+  router.push(`/courses/${route.params.courseId}`);
 };
 
-onMounted(() => {
-  loadLesson();
-});
+onMounted(loadLesson);
+watch(() => route.params.lessonId, loadLesson);
 </script>
 
 <style scoped>
@@ -192,7 +183,7 @@ onMounted(() => {
   white-space: pre-line;
 }
 .video-container {
-  margin-top: 1.5rem;
+  margin: 1.5rem 0;
   position: relative;
   padding-bottom: 56.25%;
   height: 0;

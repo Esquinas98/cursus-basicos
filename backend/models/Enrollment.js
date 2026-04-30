@@ -1,5 +1,5 @@
 // backend/models/Enrollment.js
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const enrollmentSchema = new mongoose.Schema({
   userId: {
@@ -25,7 +25,4 @@ const enrollmentSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Un usuario solo puede inscribirse una vez por curso
-enrollmentSchema.index({ userId: 1, courseId: 1 }, { unique: true });
-
-module.exports = mongoose.model('Enrollment', enrollmentSchema);
+export default mongoose.model('Enrollment', enrollmentSchema);

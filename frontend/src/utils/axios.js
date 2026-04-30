@@ -8,7 +8,7 @@ const api = axios.create({
   }
 });
 
-// Interceptor para agregar el token a cada petición
+
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -22,7 +22,7 @@ api.interceptors.request.use(
   }
 );
 
-// Interceptor para manejar errores de autenticación
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

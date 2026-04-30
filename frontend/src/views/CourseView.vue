@@ -12,7 +12,7 @@
           <h1>{{ course.title }}</h1>
           <p>{{ course.description }}</p>
           
-          <!-- Botón de inscripción -->
+         
           <div class="enrollment-section">
             <button 
               v-if="!isEnrolled" 
@@ -64,7 +64,7 @@
               </button>
               <span v-else-if="lesson.completed && !isAdmin" class="completed-badge">✅ Completada</span>
               
-              <!-- Botones para admin -->
+          
               <div v-if="isAdmin" class="admin-lesson-actions">
                 <button @click.stop="openEditLessonModal(lesson)" class="btn-edit-lesson" title="Editar lección">
                   ✏️
@@ -82,7 +82,7 @@
         <p>📌 Inscríbete para ver las lecciones de este curso</p>
       </div>
 
-      <!-- Formulario para admin: agregar lección (mejorado) -->
+    
       <div v-if="isAdmin" class="add-lesson">
         <h3>➕ Agregar Nueva Lección</h3>
         <form @submit.prevent="addLesson">
@@ -114,7 +114,7 @@
         </form>
       </div>
 
-      <!-- Modal para editar lección -->
+  
       <div v-if="showEditLessonModal" class="modal" @click.self="showEditLessonModal = false">
         <div class="modal-content">
           <h2>✏️ Editar Lección</h2>
@@ -189,13 +189,22 @@ const goToLesson = (lessonId) => {
 const loadCourse = async () => {
   isLoading.value = true;
   try {
+    console.log('Cargando curso ID:', courseId);
     const response = await api.get(`/courses/${courseId}`);
+    console.log('Respuesta completa:', response);
+    console.log('Curso:', response.data.course);
+    
     course.value = response.data.course;
-    lessons.value = response.data.lessons;
-    totalLessons.value = response.data.totalLessons;
-    completedLessons.value = response.data.completedLessons;
+    lessons.value = response.data.lessons || [];
+    totalLessons.value = response.data.totalLessons || 0;
+    completedLessons.value = response.data.completedLessons || 0;
+    
+    console.log('Curso cargado correctamente');
   } catch (error) {
-    console.error('Error:', error);
+    console.error('Error en loadCourse:', error);
+    if (error.response) {
+      console.error('Respuesta del error:', error.response.data);
+    }
     router.push('/courses');
   } finally {
     isLoading.value = false;
@@ -257,13 +266,16 @@ const completeLesson = async (lessonId) => {
 };
 
 const addLesson = async () => {
+  console.log('📝 Enviando lección:', newLesson.value);
   try {
-    await api.post(`/courses/${courseId}/lessons`, newLesson.value);
+    const response = await api.post(`/courses/${courseId}/lessons`, newLesson.value);
+    console.log('✅ Respuesta:', response.data);
     newLesson.value = { title: '', content: '', videoUrl: '', order: 0, duration: 0 };
     await loadCourse();
     alert('✅ Lección creada exitosamente');
   } catch (error) {
-    console.error('Error:', error);
+    console.error('❌ Error en addLesson:', error);
+    console.error('Respuesta del error:', error.response?.data);
     alert(error.response?.data?.msg || 'Error al crear lección');
   }
 };
@@ -326,7 +338,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* Mantén los mismos estilos que tenías antes */
+
 .container {
   max-width: 1000px;
   margin: 0 auto;

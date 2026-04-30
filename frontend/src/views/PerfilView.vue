@@ -4,12 +4,12 @@
     <div class="card">
       <h2>Mi Perfil</h2>
       
-      <!-- Avatar con opción de subir -->
+
       <div class="avatar-section">
         <div class="avatar-container">
           <img 
             v-if="user?.avatar" 
-            :src="user.avatar" 
+           :src="`http://localhost:3000${user.avatar}`" 
             alt="Avatar" 
             class="avatar-img"
           />
@@ -61,8 +61,7 @@
         Cerrar Sesión
       </button>
     </div>
-    
-    <!-- Modal para subir avatar -->
+   
     <div v-if="showAvatarModal" class="modal" @click.self="showAvatarModal = false">
       <div class="modal-content">
         <h2>📷 Cambiar Foto de Perfil</h2>
@@ -154,7 +153,7 @@ const formatDate = (date) => {
 };
 
 const openAvatarModal = () => {
-  avatarPreview.value = user.value?.avatar || '';
+  avatarPreview.value = user.value?.avatar ? `http://localhost:3000${user.value.avatar}` : '';
   selectedFile.value = null;
   uploadError.value = '';
   showAvatarModal.value = true;
@@ -164,7 +163,7 @@ const handleFileSelect = (event) => {
   const file = event.target.files[0];
   if (!file) return;
   
-  // Validar tipo
+
   const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
   if (!allowedTypes.includes(file.type)) {
     uploadError.value = 'Formato no válido. Usa JPG, PNG, GIF o WEBP';
@@ -173,7 +172,7 @@ const handleFileSelect = (event) => {
     return;
   }
   
-  // Validar tamaño (5MB)
+  
   if (file.size > 5 * 1024 * 1024) {
     uploadError.value = 'La imagen no puede superar los 5MB';
     selectedFile.value = null;
@@ -184,7 +183,7 @@ const handleFileSelect = (event) => {
   selectedFile.value = file;
   uploadError.value = '';
   
-  // Crear preview
+
   const reader = new FileReader();
   reader.onload = (e) => {
     avatarPreview.value = e.target.result;
@@ -213,12 +212,12 @@ const uploadAvatar = async () => {
       }
     });
     
-    // Actualizar store
+
     authStore.user = response.data.user;
     localStorage.setItem('user', JSON.stringify(response.data.user));
     
     showAvatarModal.value = false;
-    alert('✅ Foto de perfil actualizada exitosamente');
+    alert('Foto de perfil actualizada exitosamente');
   } catch (error) {
     console.error('Error:', error);
     uploadError.value = error.response?.data?.msg || 'Error al subir la imagen';

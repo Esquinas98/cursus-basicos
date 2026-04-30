@@ -1,4 +1,3 @@
-<!-- frontend/src/views/AdminView.vue -->
 <template>
   <div class="container">
     <div class="card">
@@ -26,21 +25,9 @@
             <div class="stat-label">Lecciones Completadas</div>
           </div>
         </div>
-        
-        <!-- Cursos más populares -->
-        <div v-if="topCourses.length > 0" class="top-courses">
-          <h4>🏆 Cursos Más Populares</h4>
-          <div class="top-list">
-            <div v-for="(course, index) in topCourses" :key="index" class="top-item">
-              <span class="rank">{{ index + 1 }}</span>
-              <span class="course-name">{{ course.title }}</span>
-              <span class="enroll-count">{{ course.enrollments }} inscripciones</span>
-            </div>
-          </div>
-        </div>
       </div>
       
-      <!-- Buscador de usuarios -->
+      <!-- Buscador en tiempo real -->
       <div class="search-section">
         <h3>🔍 Buscar Usuario</h3>
         <div class="search-box">
@@ -48,153 +35,184 @@
             type="text" 
             v-model="searchTerm" 
             placeholder="Buscar por nombre, apellido o email..."
-            @keyup.enter="searchUser"
+            @input="filterUsers"
           />
-          <button @click="searchUser" :disabled="isSearching">
-            {{ isSearching ? 'Buscando...' : 'Buscar' }}
-          </button>
           <button @click="clearSearch" class="btn-clear">Limpiar</button>
         </div>
         
-        <!-- Resultado de búsqueda -->
-        <div v-if="searchedUser" class="user-detail">
+        <!-- Resultados de búsqueda en tiempo real -->
+        <div v-if="searchTerm && filteredUsersList.length > 0" class="search-results">
+          <div class="search-results-header">
+            Resultados encontrados: {{ filteredUsersList.length }}
+          </div>
+          <div 
+            v-for="user in filteredUsersList" 
+            :key="user.id" 
+            class="search-result-item"
+            @click="selectUser(user)"
+          >
+            <div class="result-avatar">
+              <img 
+                v-if="user.avatar" 
+                :src="`http://localhost:3000${user.avatar}`" 
+                class="result-avatar-img"
+              />
+              <div v-else class="result-avatar-placeholder">
+                {{ user.firstName?.charAt(0) || '' }}{{ user.lastName?.charAt(0) || '' }}
+              </div>
+            </div>
+            <div class="result-info">
+              <strong>{{ user.fullName }}</strong>
+              <span class="result-email">{{ user.email }}</span>
+              <span :class="user.role === 'admin' ? 'admin-tag-small' : 'user-tag-small'">
+                {{ user.role === 'admin' ? 'Admin' : 'Usuario' }}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Detalle del usuario seleccionado -->
+        <div v-if="selectedUser" class="user-detail">
           <div class="user-header">
             <div class="user-avatar">
-              {{ searchedUser.firstName?.charAt(0) || '' }}{{ searchedUser.lastName?.charAt(0) || '' }}
+              <img 
+                v-if="selectedUser.avatar" 
+                :src="`http://localhost:3000${selectedUser.avatar}`" 
+                class="avatar-img"
+              />
+              <div v-else class="avatar-placeholder">
+                {{ selectedUser.firstName?.charAt(0) || '' }}{{ selectedUser.lastName?.charAt(0) || '' }}
+              </div>
             </div>
             <div class="user-info">
-              <h4>{{ searchedUser.fullName || searchedUser.email }}</h4>
-              <p>{{ searchedUser.email }}</p>
-              <span :class="searchedUser.role === 'admin' ? 'admin-badge' : 'user-badge'">
-                {{ searchedUser.role === 'admin' ? 'Administrador' : 'Usuario' }}
+              <h4>{{ selectedUser.fullName || selectedUser.email }}</h4>
+              <p>{{ selectedUser.email }}</p>
+              <span :class="selectedUser.role === 'admin' ? 'admin-badge' : 'user-badge'">
+                {{ selectedUser.role === 'admin' ? 'Administrador' : 'Usuario' }}
               </span>
             </div>
           </div>
           
           <div class="actions">
             <button 
-              v-if="searchedUser.role !== 'admin'" 
-              @click="makeAdmin(searchedUser.email)"
+              v-if="selectedUser.role !== 'admin'" 
+              @click="makeAdmin(selectedUser.email)"
               class="btn-make-admin"
             >
               👑 Hacer Admin
             </button>
             <button 
-              v-else-if="searchedUser.email !== currentUserEmail"
-              @click="removeAdmin(searchedUser.email)"
+              v-else-if="selectedUser.email !== currentUserEmail"
+              @click="removeAdmin(selectedUser.email)"
               class="btn-remove-admin"
             >
               🔻 Quitar Admin
             </button>
-            <!-- Botón eliminar usuario -->
             <button 
-              v-if="searchedUser.email !== currentUserEmail"
-              @click="confirmDeleteUser(searchedUser)"
+              v-if="selectedUser.email !== currentUserEmail"
+              @click="confirmDeleteUser(selectedUser)"
               class="btn-delete-user"
             >
               🗑️ Eliminar Usuario
             </button>
           </div>
           
-          <!-- Cursos del usuario -->
           <div class="user-courses">
-            <h4>📚 Cursos Inscritos ({{ userCourses.length }})</h4>
+            <h4>📚 Cursos Inscritos ({{ selectedUserCourses.length }})</h4>
             <div v-if="isLoadingCourses" class="loading-small">
               Cargando cursos...
             </div>
-            <div v-else-if="userCourses.length === 0" class="empty-courses">
+            <div v-else-if="selectedUserCourses.length === 0" class="empty-courses">
               Este usuario no está inscrito en ningún curso
             </div>
             <div v-else class="courses-list">
-              <div v-for="item in userCourses" :key="item.course._id" class="course-item">
-                <div class="course-header">
-                  <strong>{{ item.course.title }}</strong>
-                  <span :class="item.status === 'active' ? 'status-active' : 'status-completed'">
-                    {{ item.status === 'active' ? 'En curso' : 'Completado' }}
-                  </span>
-                </div>
-                <div class="course-details">
-                  <span>📅 Inscrito: {{ formatDate(item.enrolledAt) }}</span>
-                  <div class="progress-bar-small">
-                    <div class="progress-fill-small" :style="{ width: item.progress + '%' }"></div>
-                    <span>{{ Math.round(item.progress) }}% completado</span>
-                  </div>
-                  <span>📖 {{ item.completedLessons }}/{{ item.totalLessons }} lecciones</span>
-                </div>
-              </div>
+              <div v-for="item in selectedUserCourses" :key="item.course._id" class="course-item">
+  <div class="course-header">
+    <strong>{{ item.course.title }}</strong>
+    <span :class="item.status === 'active' ? 'status-active' : 'status-completed'">
+      {{ item.status === 'active' ? 'En curso' : 'Completado' }}
+    </span>
+  </div>
+  <div class="course-details">
+    <span>📅 Inscrito: {{ formatDate(item.enrolledAt) }}</span>
+  </div>
+
+<div class="progress-container">
+  <div 
+    class="progress-bar" 
+    :style="{ width: (item.progress || 0) + '%' }"
+  ></div>
+</div>
+<span class="progress-text">{{ item.progress || 0 }}% completado</span>
+</div>
             </div>
           </div>
         </div>
-        
-        <div v-if="searchTerm && !searchedUser && !isSearching" class="no-results">
-          No se encontraron usuarios con "{{ searchTerm }}"
-        </div>
       </div>
       
-      <!-- Lista de todos los usuarios con sus cursos -->
+      <!-- Lista de todos los usuarios -->
       <div class="users-section">
         <h3>👥 Todos los Usuarios ({{ usersWithEnrollments.length }})</h3>
         
         <div v-if="isLoadingUsers" class="loading">
           Cargando usuarios...
         </div>
-        
         <div v-else-if="usersWithEnrollments.length === 0" class="empty">
           No hay usuarios registrados
         </div>
-        
-        <div v-else class="users-accordion">
-          <div v-for="user in usersWithEnrollments" :key="user.id" class="user-accordion-item">
-            <div class="user-accordion-header" @click="toggleUser(user.id)">
-              <div class="user-info-compact">
-                <div class="user-avatar-small">
+        <div v-else class="users-list">
+          <div v-for="user in usersWithEnrollments" :key="user.id" class="user-card">
+            <div class="user-info">
+              <div class="user-avatar-small">
+                <img 
+                  v-if="user.avatar" 
+                  :src="`http://localhost:3000${user.avatar}`" 
+                  class="avatar-small-img"
+                />
+                <div v-else class="avatar-small-placeholder">
                   {{ user.firstName?.charAt(0) || '' }}{{ user.lastName?.charAt(0) || '' }}
                 </div>
-                <div>
-                  <strong>{{ user.fullName }}</strong>
-                  <span class="user-email">{{ user.email }}</span>
-                </div>
               </div>
-              <div class="user-stats">
-                <span class="course-count">{{ user.totalCourses }} cursos</span>
-                <span :class="user.role === 'admin' ? 'admin-tag' : 'user-tag'">
-                  {{ user.role === 'admin' ? 'Admin' : 'Usuario' }}
-                </span>
-                <!-- Botón eliminar pequeño -->
-                <button 
-                  v-if="user.email !== currentUserEmail"
-                  @click.stop="confirmDeleteUser(user)"
-                  class="delete-user-btn-small"
-                  title="Eliminar usuario"
-                >
-                  🗑️
-                </button>
-                <span class="expand-icon">{{ expandedUser === user.id ? '▼' : '▶' }}</span>
+              <div>
+                <strong>{{ user.fullName }}</strong>
+                <span class="user-email">{{ user.email }}</span>
+                <div class="user-stats-small">
+                  <span class="course-count">{{ user.totalCourses || 0 }} cursos</span>
+                  <span class="lesson-count">📚 {{ user.completedLessons || 0 }} lecciones</span>
+                </div>
               </div>
             </div>
-            <div v-if="expandedUser === user.id" class="user-accordion-content">
-              <div v-if="user.courses.length === 0" class="no-courses">
-                No está inscrito en ningún curso
-              </div>
-              <div v-else class="user-courses-list">
-                <div v-for="course in user.courses" :key="course.id" class="user-course-item">
-                  <div class="course-title">{{ course.title }}</div>
-                  <div class="course-meta">
-                    <span>📅 {{ formatDate(course.enrolledAt) }}</span>
-                    <span :class="course.status === 'active' ? 'active-status' : 'completed-status'">
-                      {{ course.status === 'active' ? 'En curso' : 'Completado' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
+            <div class="user-stats">
+              <span :class="user.role === 'admin' ? 'admin-tag' : 'user-tag'">
+                {{ user.role === 'admin' ? 'Admin' : 'Usuario' }}
+              </span>
+              <button 
+                v-if="user.email !== currentUserEmail"
+                @click="confirmDeleteUser(user)"
+                class="delete-user-btn-small"
+              >
+                🗑️
+              </button>
+              <button 
+                v-if="user.role !== 'admin' && user.email !== currentUserEmail"
+                @click="makeAdmin(user.email)"
+                class="make-admin-btn-small"
+              >
+                👑
+              </button>
+              <button 
+                v-if="user.role === 'admin' && user.email !== currentUserEmail"
+                @click="removeAdmin(user.email)"
+                class="remove-admin-btn-small"
+              >
+                🔻
+              </button>
             </div>
           </div>
         </div>
       </div>
       
-      <button @click="logout" class="logout-btn">
-        Cerrar Sesión
-      </button>
+      <button @click="logout" class="logout-btn">Cerrar Sesión</button>
     </div>
   </div>
 </template>
@@ -210,47 +228,47 @@ const router = useRouter();
 const authStore = useAuthStore();
 const { user: currentUser } = storeToRefs(authStore);
 
-// Estados
 const stats = ref({});
-const topCourses = ref([]);
 const usersWithEnrollments = ref([]);
 const isLoadingUsers = ref(false);
 const searchTerm = ref('');
-const searchedUser = ref(null);
-const isSearching = ref(false);
-const userCourses = ref([]);
+const selectedUser = ref(null);
+const selectedUserCourses = ref([]);
 const isLoadingCourses = ref(false);
-const expandedUser = ref(null);
 
 const currentUserEmail = computed(() => currentUser.value?.email || '');
+
+
+const filteredUsersList = computed(() => {
+  if (!searchTerm.value.trim()) return [];
+  const term = searchTerm.value.toLowerCase();
+  return usersWithEnrollments.value.filter(user => 
+    user.fullName?.toLowerCase().includes(term) ||
+    user.email?.toLowerCase().includes(term) ||
+    user.firstName?.toLowerCase().includes(term) ||
+    user.lastName?.toLowerCase().includes(term)
+  );
+});
 
 const formatDate = (date) => {
   if (!date) return 'No disponible';
   return new Date(date).toLocaleDateString('es-ES');
 };
 
-// Obtener ID del usuario (funciona tanto con _id como con id)
-const getUserId = (user) => {
-  return user._id || user.id;
-};
-
-// Cargar estadísticas
 const loadStats = async () => {
   try {
     const response = await api.get('/courses/admin/stats');
-    stats.value = response.data.stats;
-    topCourses.value = response.data.topCourses;
+    stats.value = response.data.stats || {};
   } catch (error) {
-    console.error('Error cargando estadísticas:', error);
+    console.error('Error:', error);
   }
 };
 
-// Cargar todos los usuarios con inscripciones
 const loadUsersWithEnrollments = async () => {
   isLoadingUsers.value = true;
   try {
     const response = await api.get('/courses/admin/users-with-enrollments');
-    usersWithEnrollments.value = response.data.users;
+    usersWithEnrollments.value = response.data.users || [];
   } catch (error) {
     console.error('Error:', error);
   } finally {
@@ -258,129 +276,75 @@ const loadUsersWithEnrollments = async () => {
   }
 };
 
-// Buscar usuario (por nombre, apellido o email)
-const searchUser = async () => {
-  if (!searchTerm.value.trim()) {
-    alert('Ingresa un nombre, apellido o email para buscar');
-    return;
-  }
+const filterUsers = () => {
   
-  isSearching.value = true;
-  searchedUser.value = null;
-  userCourses.value = [];
-  
-  try {
-    // Buscar por email exacto primero
-    let response = await api.get(`/auth/admin/user/${encodeURIComponent(searchTerm.value)}`);
-    searchedUser.value = response.data.user;
-    const userId = getUserId(searchedUser.value);
-    await loadUserCourses(userId);
-  } catch (error) {
-    // Si no se encuentra por email, buscar en la lista local por nombre/apellido
-    const foundUser = usersWithEnrollments.value.find(u => 
-      u.firstName?.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
-      u.lastName?.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
-      u.fullName?.toLowerCase().includes(searchTerm.value.toLowerCase())
-    );
-    
-    if (foundUser) {
-      searchedUser.value = foundUser;
-      await loadUserCourses(foundUser.id);
-    } else {
-      searchedUser.value = null;
-      alert('Usuario no encontrado');
-    }
-  } finally {
-    isSearching.value = false;
-  }
 };
 
-// Limpiar búsqueda
-const clearSearch = () => {
-  searchTerm.value = '';
-  searchedUser.value = null;
-  userCourses.value = [];
-};
-
-// Cargar cursos de un usuario
-const loadUserCourses = async (userId) => {
+const selectUser = async (user) => {
+  selectedUser.value = user;
   isLoadingCourses.value = true;
   try {
+    const userId = user.id || user._id;
     const response = await api.get(`/courses/admin/user/${userId}/courses`);
-    userCourses.value = response.data.courses;
+    selectedUserCourses.value = response.data.courses || [];
   } catch (error) {
     console.error('Error:', error);
-    userCourses.value = [];
+    selectedUserCourses.value = [];
   } finally {
     isLoadingCourses.value = false;
   }
 };
 
-// Alternar expansión de usuario
-const toggleUser = (userId) => {
-  expandedUser.value = expandedUser.value === userId ? null : userId;
+const clearSearch = () => {
+  searchTerm.value = '';
+  selectedUser.value = null;
+  selectedUserCourses.value = [];
 };
 
-// Hacer admin
 const makeAdmin = async (email) => {
   try {
     await api.post('/auth/make-admin', { email });
-    await loadStats();
+    // Recargar datos sin refrescar la página
     await loadUsersWithEnrollments();
-    if (searchedUser.value && searchedUser.value.email === email) {
-      await searchUser();
+    if (selectedUser.value && selectedUser.value.email === email) {
+      await selectUser(selectedUser.value);
     }
     alert(`✅ Usuario ${email} ahora es administrador`);
   } catch (error) {
-    console.error('Error:', error);
     alert(error.response?.data?.msg || 'Error');
   }
 };
 
-// Quitar admin
 const removeAdmin = async (email) => {
   try {
     await api.post('/auth/remove-admin', { email });
-    await loadStats();
+    // Recargar datos sin refrescar la página
     await loadUsersWithEnrollments();
-    if (searchedUser.value && searchedUser.value.email === email) {
-      await searchUser();
+    if (selectedUser.value && selectedUser.value.email === email) {
+      await selectUser(selectedUser.value);
     }
     alert(`✅ Usuario ${email} ya no es administrador`);
   } catch (error) {
-    console.error('Error:', error);
     alert(error.response?.data?.msg || 'Error');
   }
 };
 
-// Confirmar y eliminar usuario
 const confirmDeleteUser = (user) => {
-  const userName = user.fullName || user.email;
-  if (confirm(`¿Estás seguro de eliminar al usuario "${userName}"?\n\n⚠️ Se eliminarán todas sus inscripciones y progreso.`)) {
-    const userId = getUserId(user);
-    deleteUser(userId);
+  if (confirm(`¿Eliminar al usuario "${user.fullName || user.email}"?`)) {
+    deleteUser(user.id);
   }
 };
 
 const deleteUser = async (userId) => {
   try {
     await api.delete(`/auth/admin/user/${userId}`);
-    alert('✅ Usuario eliminado exitosamente');
-    
-    // Recargar datos
-    await loadStats();
+    alert('✅ Usuario eliminado');
     await loadUsersWithEnrollments();
-    
-    // Limpiar búsqueda si el usuario eliminado era el buscado
-    if (searchedUser.value) {
-      const searchedId = getUserId(searchedUser.value);
-      if (searchedId === userId) {
-        clearSearch();
-      }
+    if (selectedUser.value && selectedUser.value.id === userId) {
+      clearSearch();
     }
   } catch (error) {
-    console.error('Error:', error);
-    alert(error.response?.data?.msg || 'Error al eliminar usuario');
+    alert(error.response?.data?.msg || 'Error');
   }
 };
 
@@ -396,7 +360,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Mantén los mismos estilos que tenías antes */
 .container {
   max-width: 1200px;
   margin: 0 auto;
@@ -421,15 +384,6 @@ h3 {
   border-bottom: 2px solid #e8f5e9;
   padding-bottom: 0.5rem;
 }
-h4 {
-  margin: 1rem 0 0.5rem;
-  color: #2c3e50;
-}
-
-/* Estadísticas */
-.stats-section {
-  margin-bottom: 2rem;
-}
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -452,46 +406,6 @@ h4 {
   color: #666;
   margin-top: 0.25rem;
 }
-.stat-detail {
-  font-size: 0.7rem;
-  color: #888;
-  margin-top: 0.25rem;
-}
-.top-courses {
-  background: #f8f9fa;
-  padding: 1rem;
-  border-radius: 12px;
-}
-.top-list {
-  margin-top: 0.5rem;
-}
-.top-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem;
-  border-bottom: 1px solid #e0e0e0;
-}
-.rank {
-  width: 30px;
-  height: 30px;
-  background: #2e7d32;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-}
-.course-name {
-  flex: 1;
-}
-.enroll-count {
-  font-size: 0.8rem;
-  color: #666;
-}
-
-/* Buscador */
 .search-section {
   margin-bottom: 2rem;
   padding-bottom: 2rem;
@@ -509,28 +423,94 @@ h4 {
   border-radius: 8px;
   font-size: 1rem;
 }
-.search-box button {
-  padding: 0.75rem 1.5rem;
-  background: #2e7d32;
+.btn-clear {
+  background: #6c757d;
   color: white;
+  padding: 0.75rem 1.5rem;
   border: none;
   border-radius: 8px;
   cursor: pointer;
 }
-.btn-clear {
-  background: #6c757d;
+.search-results {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 1rem;
 }
-.btn-clear:hover {
-  background: #5a6268;
+.search-results-header {
+  padding: 0.75rem;
+  background: #f8f9fa;
+  border-bottom: 1px solid #ddd;
+  font-weight: bold;
 }
-.no-results {
-  text-align: center;
-  padding: 1rem;
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+  transition: background 0.2s;
+}
+.status-completed {
+  background: #e8f5e9;
+  color: #2e7d32;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+.search-result-item:hover {
+  background: #e8f5e9;
+}
+.result-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.result-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.result-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #2e7d32, #1a472a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: white;
+}
+.result-info {
+  flex: 1;
+}
+.result-info strong {
+  display: block;
+}
+.result-email {
+  font-size: 0.75rem;
   color: #666;
-  font-style: italic;
 }
-
-/* Usuario detalle */
+.admin-tag-small, .user-tag-small {
+  display: inline-block;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  font-size: 0.6rem;
+  margin-left: 0.5rem;
+}
+.admin-tag-small {
+  background: #ffebee;
+  color: #c62828;
+}
+.user-tag-small {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
 .user-detail {
   background: #f8f9fa;
   padding: 1rem;
@@ -546,8 +526,21 @@ h4 {
 .user-avatar {
   width: 60px;
   height: 60px;
-  background: linear-gradient(135deg, #2e7d32, #1a472a);
   border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2e7d32, #1a472a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-placeholder {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -555,49 +548,36 @@ h4 {
   font-weight: bold;
   color: white;
 }
-.user-info h4 {
-  margin: 0 0 0.25rem;
-}
-.user-info p {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #666;
-}
 .actions {
-  margin: 1rem 0;
   display: flex;
   gap: 0.5rem;
+  margin: 1rem 0;
   flex-wrap: wrap;
 }
 .btn-make-admin {
   background: #3498db;
   color: white;
-  border: none;
   padding: 0.5rem 1rem;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
 }
 .btn-remove-admin {
   background: #e67e22;
   color: white;
-  border: none;
   padding: 0.5rem 1rem;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
 }
 .btn-delete-user {
   background: #e74c3c;
   color: white;
-  border: none;
   padding: 0.5rem 1rem;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
 }
-.btn-delete-user:hover {
-  background: #c0392b;
-}
-
-/* Cursos del usuario */
 .user-courses {
   margin-top: 1rem;
 }
@@ -611,26 +591,7 @@ h4 {
 .course-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
   margin-bottom: 0.5rem;
-}
-.course-details {
-  font-size: 0.8rem;
-  color: #666;
-}
-.progress-bar-small {
-  background: #e0e0e0;
-  border-radius: 10px;
-  height: 6px;
-  width: 100%;
-  margin: 0.5rem 0;
-  position: relative;
-}
-.progress-fill-small {
-  background: #2e7d32;
-  border-radius: 10px;
-  height: 100%;
-  transition: width 0.3s;
 }
 .status-active {
   background: #e8f5e9;
@@ -639,37 +600,20 @@ h4 {
   border-radius: 4px;
   font-size: 0.7rem;
 }
-.status-completed {
-  background: #e3f2fd;
-  color: #1565c0;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.7rem;
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
-
-/* Acordeón de usuarios */
-.users-accordion {
-  margin-top: 1rem;
-}
-.user-accordion-item {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-  overflow: hidden;
-}
-.user-accordion-header {
+.user-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem;
+  padding: 0.75rem;
   background: #f8f9fa;
-  cursor: pointer;
-  transition: background 0.2s;
+  border-radius: 8px;
 }
-.user-accordion-header:hover {
-  background: #e8f5e9;
-}
-.user-info-compact {
+.user-info {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -677,8 +621,21 @@ h4 {
 .user-avatar-small {
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, #2e7d32, #1a472a);
   border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2e7d32, #1a472a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar-small-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-small-placeholder {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -690,30 +647,41 @@ h4 {
   font-size: 0.7rem;
   color: #666;
 }
-.user-stats {
+.user-stats-small {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
 }
 .course-count {
   background: #e8f5e9;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  font-size: 0.8rem;
+  font-size: 0.7rem;
+}
+.lesson-count {
+  background: #e3f2fd;
+  color: #1565c0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+}
+.user-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.admin-tag, .user-tag {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
 }
 .admin-tag {
   background: #ffebee;
   color: #c62828;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.7rem;
 }
 .user-tag {
   background: #e8f5e9;
   color: #2e7d32;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.7rem;
 }
 .delete-user-btn-small {
   background: #e74c3c;
@@ -724,49 +692,23 @@ h4 {
   cursor: pointer;
   font-size: 0.7rem;
 }
-.delete-user-btn-small:hover {
-  background: #c0392b;
-}
-.expand-icon {
-  color: #666;
-}
-.user-accordion-content {
-  padding: 1rem;
-  border-top: 1px solid #e0e0e0;
-}
-.user-courses-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.user-course-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem;
-  background: #f8f9fa;
-  border-radius: 6px;
-}
-.course-title {
-  font-weight: 500;
-}
-.course-meta {
-  display: flex;
-  gap: 1rem;
+.make-admin-btn-small {
+  background: #3498db;
+  color: white;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
   font-size: 0.7rem;
-  color: #666;
 }
-.active-status {
-  color: #2e7d32;
-}
-.completed-status {
-  color: #1565c0;
-}
-.no-courses {
-  text-align: center;
-  padding: 1rem;
-  color: #666;
-  font-style: italic;
+.remove-admin-btn-small {
+  background: #e67e22;
+  color: white;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.7rem;
 }
 .logout-btn {
   width: 100%;
@@ -806,5 +748,27 @@ h4 {
 .user-badge {
   background: #e8f5e9;
   color: #2e7d32;
+}
+
+.progress-container {
+  width: 100%;
+  height: 8px;
+  background: #e0e0e0;
+  border-radius: 10px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #2e7d32, #66bb6a);
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  font-size: 0.7rem;
+  color: #555;
+  margin-top: 2px;
+  display: block;
 }
 </style>
